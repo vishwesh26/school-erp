@@ -2088,7 +2088,7 @@ export const updateAssignment = async (
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
-    const { error } = await supabase.from('Assignment').update({
+    const updatePayload: any = {
       title: data.title,
       startDate: data.startDate,
       dueDate: data.dueDate,
@@ -2096,8 +2096,12 @@ export const updateAssignment = async (
       classId: data.classId,
       subjectId: data.subjectId,
       description: data.description,
-      pdfUrl: data.pdfUrl || null,
-    }).eq("id", data.id);
+    };
+    if (data.pdfUrl) {
+      updatePayload.pdfUrl = data.pdfUrl;
+    }
+
+    const { error } = await supabase.from('Assignment').update(updatePayload).eq("id", data.id);
     if (error) throw error;
     // revalidatePath("/list/assignments");
     return { success: true, error: false };

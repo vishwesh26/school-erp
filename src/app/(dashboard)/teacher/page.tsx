@@ -39,7 +39,7 @@ const TeacherPage = async () => {
   if (userId) {
     const { data: assignments } = await supabase
       .from('Assignment')
-      .select('*, subject:Subject(*), class:Class(*)')
+      .select('id, title, startDate, dueDate, createdAt, subject:Subject(name), class:Class(name)')
       .eq('teacherId', userId)
       .order('dueDate', { ascending: false })
       .limit(6);

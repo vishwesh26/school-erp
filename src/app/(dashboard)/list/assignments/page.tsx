@@ -100,7 +100,7 @@ const AssignmentListPage = async ({
   const { page, ...queryParams } = searchParams;
   const p = page ? parseInt(page) : 1;
 
-  let query = supabase.from('Assignment').select('*, subject:Subject(*), class:Class(*), teacher:Teacher(*)', { count: 'exact' });
+  let query = supabase.from('Assignment').select('id, title, startDate, dueDate, lessonId, classId, subjectId, teacherId, description, subject:Subject(*), class:Class(*), teacher:Teacher(*)', { count: 'exact' });
 
   // STRICT FILTERING:
   // 1. Students must only see assignments for their own assigned class.
