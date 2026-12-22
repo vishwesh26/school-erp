@@ -1,4 +1,5 @@
-import { createClient, getAuthUser } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/server";
+import { getCachedClassesForGrade } from "@/lib/cachedQueries";
 import Link from "next/link";
 import TableSearch from "@/components/TableSearch";
 import FormContainer from "@/components/FormContainer";
@@ -6,27 +7,18 @@ import StudentCredentialsPDFModal from "@/components/StudentCredentialsPDFModal"
 import { formatClassName } from "@/lib/utils";
 
 const ClassSelect = async ({ gradeId }: { gradeId: string | number }) => {
-    const supabase = createClient();
-    const [user, { data: classes, error }] = await Promise.all([
+    const [user, classes] = await Promise.all([
         getAuthUser(),
-        supabase
-            .from('Class')
-            .select('id, name, capacity, gradeId, supervisorId, _count:Student(count)')
-            .eq('gradeId', gradeId)
-            .order('name', { ascending: true }),
+        getCachedClassesForGrade(gradeId),
     ]);
     const role = user?.user_metadata?.role;
     const canManageClass = role === "admin" || role === "teacher";
-
-    if (error) {
-        return <div className="text-red-500">Error loading classes.</div>;
-    }
 
     return (
         <div className="p-6 bg-white/80 backdrop-blur-md rounded-2xl m-4 mt-0 shadow-sm border border-gray-100/80 animate-fade-in">
             <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 pb-2 border-b border-gray-100 gap-4">
                 <div className="flex items-center gap-4">
-                    <Link href="?" className="text-xs font-bold text-lamaSky hover:underline flex items-center gap-1 bg-lamaSkyLight px-3 py-1.5 rounded-lg transition-colors">
+                    <Link href="?" prefetch={false} className="text-xs font-bold text-lamaSky hover:underline flex items-center gap-1 bg-lamaSkyLight px-3 py-1.5 rounded-lg transition-colors">
                         ← Back to Grades
                     </Link>
                     <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Select Class</h1>
@@ -78,4 +70,3 @@ const ClassSelect = async ({ gradeId }: { gradeId: string | number }) => {
 };
 
 export default ClassSelect;
-

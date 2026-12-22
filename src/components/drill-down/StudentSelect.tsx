@@ -19,6 +19,7 @@ const StudentSelect = async ({ gradeId, classId }: { gradeId: string | number; c
             <div className="flex items-center gap-4 mb-6 pb-2 border-b border-gray-100">
                 <Link
                     href={`?gradeId=${gradeId}`}
+                    prefetch={false}
                     className="text-xs font-bold text-lamaSky hover:underline flex items-center gap-1 bg-lamaSkyLight px-3 py-1.5 rounded-lg transition-colors"
                 >
                     ← Back to Classes
@@ -36,6 +37,7 @@ const StudentSelect = async ({ gradeId, classId }: { gradeId: string | number; c
                         <Link
                             key={student.id}
                             href={`?gradeId=${gradeId}&classId=${classId}&studentId=${student.id}`}
+                            prefetch={false}
                             className="p-4 bg-gradient-to-br from-white to-purple-50/50 rounded-2xl hover:from-purple-50 hover:to-purple-100/60 transition-all duration-200 flex items-center gap-3.5 cursor-pointer shadow-xs hover:shadow-md border border-purple-100/80 hover-lift group"
                         >
                             <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-white shadow-xs flex-shrink-0 bg-slate-100">

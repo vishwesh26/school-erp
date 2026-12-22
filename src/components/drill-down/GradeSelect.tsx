@@ -46,6 +46,7 @@ const GradeSelect = async () => {
                 <h2 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-4">Special Records</h2>
                 <Link
                     href={`?view=alumni`}
+                    prefetch={false}
                     className="p-6 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-2xl hover:brightness-110 transition-all duration-300 flex flex-col items-center justify-center cursor-pointer shadow-md border border-purple-400/30 group w-full md:w-1/3 hover-lift"
                 >
                     <span className="text-2xl font-black text-white tracking-wider">ALUMNI</span>

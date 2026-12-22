@@ -745,6 +745,8 @@ export const createStudent = async (
       }
     }
 
+    invalidateLookupCache("students:");
+    invalidateLookupCache("classes:");
     // revalidatePath("/list/students");
     return { success: true, error: false };
   } catch (err) {
@@ -840,7 +842,7 @@ export const updateStudent = async (
     if (error) throw error;
 
     invalidateLookupCache("students:");
-    invalidateLookupCache("classes:withCount");
+    invalidateLookupCache("classes:");
     invalidateUserProfileCache(data.id);
     revalidatePath("/list/students");
     revalidatePath(`/list/students/${data.id}`);
@@ -892,6 +894,9 @@ export const transferStudent = async (
 
     if (error) throw error;
 
+    invalidateLookupCache("students:");
+    invalidateLookupCache("classes:");
+    invalidateUserProfileCache(data.id);
     return { success: true, error: false };
   } catch (err) {
     console.log(err);
@@ -958,6 +963,9 @@ export const deleteStudent = async (
       }
     }
 
+    invalidateLookupCache("students:");
+    invalidateLookupCache("classes:");
+    invalidateUserProfileCache(id);
     // revalidatePath("/list/students");
     return { success: true, error: false };
   } catch (err) {

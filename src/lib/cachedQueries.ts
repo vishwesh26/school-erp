@@ -106,9 +106,12 @@ export const getCachedSubjects = cache(async (): Promise<any[]> => {
 export const getCachedClasses = cache(async (): Promise<any[]> => {
   return withTtlCache("classes:all", async () => {
     const supabase = createClient();
-    const { data } = await supabase.from("Class").select("id, name, gradeId");
+    const { data } = await supabase
+      .from("Class")
+      .select("id, name, capacity, gradeId, supervisorId")
+      .order("name", { ascending: true });
     return data || [];
-  });
+  }, 120_000);
 });
 
 export const getCachedClassesWithCount = cache(async (): Promise<any[]> => {
@@ -118,7 +121,67 @@ export const getCachedClassesWithCount = cache(async (): Promise<any[]> => {
       .from("Class")
       .select("id, name, capacity, gradeId, supervisorId, _count:Student(count)");
     return data || [];
-  }, 30_000);
+  }, 120_000);
+});
+
+export const getCachedClassesForGrade = cache(
+  async (gradeId: string | number): Promise<any[]> => {
+    const gid = String(gradeId);
+    return withTtlCache(
+      `classes:grade:${gid}`,
+      async () => {
+        const supabase = createClient();
+        const allClasses = await getCachedClasses();
+        const gradeClasses = allClasses
+          .filter((c: any) => String(c.gradeId) === gid)
+          .sort((a: any, b: any) =>
+            (a.name || "").localeCompare(b.name || "", undefined, { numeric: true })
+          );
+
+        if (gradeClasses.length === 0) return [];
+
+        // Fast parallel head-only counts ONLY for this grade's divisions
+        const counts = await Promise.all(
+          gradeClasses.map(async (cls: any) => {
+            const { count } = await supabase
+              .from("Student")
+              .select("id", { count: "exact", head: true })
+              .eq("classId", cls.id);
+            return count || 0;
+          })
+        );
+
+        return gradeClasses.map((cls: any, idx: number) => ({
+          ...cls,
+          _count: [{ count: counts[idx] }],
+        }));
+      },
+      60_000
+    );
+  }
+);
+
+export const getCachedClassName = cache(
+  async (classId: string | number): Promise<string> => {
+    const allClasses = await getCachedClasses();
+    const match = allClasses.find((c: any) => String(c.id) === String(classId));
+    return match?.name || "Class";
+  }
+);
+
+export const getCachedAcademicYears = cache(async (): Promise<any[]> => {
+  return withTtlCache(
+    "academicYears:all",
+    async () => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("AcademicYear")
+        .select("id, name, startDate, isCurrent")
+        .order("startDate", { ascending: false });
+      return data || [];
+    },
+    300_000
+  );
 });
 
 export const getCachedTeachers = cache(async (): Promise<any[]> => {

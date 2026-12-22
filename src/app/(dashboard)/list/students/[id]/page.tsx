@@ -165,7 +165,9 @@ const SingleStudentPage = async ({
         {/* BOTTOM */}
         <div className="mt-4 bg-white rounded-md p-4 h-[800px]">
           <h1>Student&apos;s Schedule</h1>
-          <BigCalendarContainer type="classId" id={student.classId} />
+          <Suspense fallback={<div className="h-[600px] bg-slate-50 rounded-xl animate-pulse mt-3" />}>
+            <BigCalendarContainer type="classId" id={student.classId} />
+          </Suspense>
         </div>
       </div>
       {/* RIGHT */}
@@ -174,30 +176,35 @@ const SingleStudentPage = async ({
           <h1 className="text-xl font-semibold">Shortcuts</h1>
           <div className="mt-4 flex gap-4 flex-wrap text-xs text-gray-500">
             <Link
+              prefetch={false}
               className="p-3 rounded-md bg-lamaSkyLight"
               href={`/list/lessons?classId=${student.classId}`}
             >
               Student&apos;s Lessons
             </Link>
             <Link
+              prefetch={false}
               className="p-3 rounded-md bg-lamaPurpleLight"
               href={`/list/teachers?classId=${student.classId}`}
             >
               Student&apos;s Teachers
             </Link>
             <Link
+              prefetch={false}
               className="p-3 rounded-md bg-pink-50"
               href={`/list/exams?classId=${student.classId}`}
             >
               Student&apos;s Exams
             </Link>
             <Link
+              prefetch={false}
               className="p-3 rounded-md bg-lamaSkyLight"
               href={`/list/assignments?classId=${student.classId}`}
             >
               Student&apos;s Assignments
             </Link>
             <Link
+              prefetch={false}
               className="p-3 rounded-md bg-lamaYellowLight"
               href={`/list/results?studentId=${student.id}`}
             >
@@ -206,7 +213,9 @@ const SingleStudentPage = async ({
           </div>
         </div>
         <Performance />
-        <Announcements />
+        <Suspense fallback={<div className="h-48 bg-slate-50 rounded-xl animate-pulse" />}>
+          <Announcements classId={student.classId} />
+        </Suspense>
       </div>
     </div>
   );
