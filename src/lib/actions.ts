@@ -20,6 +20,7 @@ import {
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { sendNotificationEmail } from "./mail";
+import { invalidateLookupCache, invalidateUserProfileCache } from "./cachedQueries";
 
 
 
@@ -56,6 +57,7 @@ export const createSubject = async (
       if (relError) console.error("Error inserting into _SubjectToTeacher:", relError);
     }
 
+    invalidateLookupCache("subjects:");
     revalidatePath("/list/subjects");
     return { success: true, error: false };
   } catch (err: any) {
@@ -106,6 +108,7 @@ export const updateSubject = async (
       }
     }
 
+    invalidateLookupCache("subjects:");
     revalidatePath("/list/subjects");
     return { success: true, error: false };
   } catch (err: any) {
@@ -171,6 +174,7 @@ export const deleteSubject = async (
     const { error } = await supabase.from('Subject').delete().eq('id', parseInt(id));
     if (error) throw error;
 
+    invalidateLookupCache("subjects:");
     revalidatePath("/list/subjects");
     return { success: true, error: false };
   } catch (err) {
@@ -205,6 +209,7 @@ export const createClass = async (
       return { success: false, error: true, message: error.message };
     }
 
+    invalidateLookupCache("classes:");
     revalidatePath("/list/classes");
     revalidatePath("/list/students");
     revalidatePath("/parent");
@@ -249,6 +254,7 @@ export const updateClass = async (
       return { success: false, error: true, message: error.message };
     }
 
+    invalidateLookupCache("classes:");
     revalidatePath("/list/classes");
     revalidatePath("/list/students");
     revalidatePath("/parent");
@@ -299,6 +305,7 @@ export const increaseClassStrength = async (classId: number | string, increment:
       throw updateError;
     }
 
+    invalidateLookupCache("classes:");
     revalidatePath("/list/classes");
     revalidatePath("/list/students");
     return { success: true, newCapacity };
@@ -340,6 +347,7 @@ export const deleteClass = async (
 
     if (error) throw error;
 
+    invalidateLookupCache("classes:");
     revalidatePath("/list/classes");
     revalidatePath("/list/students");
     return { success: true, error: false };
@@ -431,6 +439,8 @@ export const createTeacher = async (
       await supabase.from('Class').update({ supervisorId: userId }).in('id', classIdsToAssign);
     }
 
+    invalidateLookupCache("teachers:");
+    invalidateLookupCache("classes:");
     // revalidatePath("/list/teachers");
     return { success: true, error: false };
   } catch (err) {
@@ -508,6 +518,9 @@ export const updateTeacher = async (
       }
     }
 
+    invalidateLookupCache("teachers:");
+    invalidateLookupCache("classes:");
+    invalidateUserProfileCache(data.id);
     // revalidatePath("/list/teachers");
     return { success: true, error: false };
   } catch (err) {
@@ -545,6 +558,9 @@ export const deleteTeacher = async (
 
     if (error) throw error;
 
+    invalidateLookupCache("teachers:");
+    invalidateLookupCache("classes:");
+    invalidateUserProfileCache(id);
     // revalidatePath("/list/teachers");
     return { success: true, error: false };
   } catch (err) {
@@ -823,6 +839,9 @@ export const updateStudent = async (
 
     if (error) throw error;
 
+    invalidateLookupCache("students:");
+    invalidateLookupCache("classes:withCount");
+    invalidateUserProfileCache(data.id);
     revalidatePath("/list/students");
     revalidatePath(`/list/students/${data.id}`);
     revalidatePath("/parent");
@@ -1128,6 +1147,7 @@ export const updateLibrarian = async (
       return { success: false, error: true };
     }
 
+    invalidateUserProfileCache(data.id);
     return { success: true, error: false };
   } catch (err) {
     console.log(err);
@@ -1222,6 +1242,7 @@ export const createLesson = async (
 
     if (error) throw error;
 
+    invalidateLookupCache("lessons:");
     revalidatePath("/teacher");
     revalidatePath("/list/lessons");
     return { success: true, error: false };
@@ -1252,6 +1273,7 @@ export const updateLesson = async (
 
     if (error) throw error;
 
+    invalidateLookupCache("lessons:");
     revalidatePath("/teacher");
     revalidatePath("/list/lessons");
     return { success: true, error: false };
@@ -1301,6 +1323,7 @@ export const deleteLesson = async (
 
     if (error) throw error;
 
+    invalidateLookupCache("lessons:");
     revalidatePath("/teacher");
     revalidatePath("/list/lessons");
     return { success: true, error: false };

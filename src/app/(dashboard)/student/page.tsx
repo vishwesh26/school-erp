@@ -1,7 +1,7 @@
 import Announcements from "@/components/Announcements";
 import BigCalendarContainer from "@/components/BigCalendarContainer";
 import EventCalendar from "@/components/EventCalendar";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import StudentAttendanceCard from "@/components/StudentAttendanceCard";
 import StudentDashboardClient from "@/components/dashboard/StudentDashboardClient";
 import { getAssessments } from "@/lib/assessmentActions";
@@ -9,75 +9,68 @@ import { Suspense } from "react";
 
 const StudentPage = async () => {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   const userId = user?.id;
 
-  const { data: student } = await supabase
-    .from('Student')
-    .select('*, class:Class(*), grade:Grade!gradeId(level)')
-    .eq('id', userId)
-    .maybeSingle();
+  const { data: student } = userId
+    ? await supabase
+        .from('Student')
+        .select('*, class:Class(*), grade:Grade!gradeId(level)')
+        .eq('id', userId)
+        .maybeSingle()
+    : { data: null };
 
   const classId = student?.classId;
 
-  // 1. Fetch lesson count
-  let lessonCount = 0;
-  if (classId) {
-    const { count } = await supabase
-      .from("Lesson")
-      .select("*", { count: "exact", head: true })
-      .eq("classId", classId);
-    lessonCount = count || 0;
-  }
-
-  // 2. Fetch homework/assignments for this class (Demo 4 style)
-  let homeworkItems: any[] = [];
-  if (classId) {
-    const { data: assignments } = await supabase
-      .from("Assignment")
-      .select("id, title, startDate, dueDate, createdAt, subject:Subject(name), teacher:Teacher(id, name, surname)")
-      .eq("classId", classId)
-      .order("dueDate", { ascending: false })
-      .limit(6);
-
-    homeworkItems = (assignments || []).map((a: any) => ({
-      id: a.id,
-      title: a.title,
-      subjectName: a.subject?.name || "General",
+  // Fetch lesson count, homework, classmates, and assessments in parallel
+  const [lessonCountRes, assignmentsRes, classmatesRes, assessmentData] = await Promise.all([
+    classId
+      ? supabase.from("Lesson").select("id", { count: "exact", head: true }).eq("classId", classId)
+      : Promise.resolve({ count: 0 }),
+    classId
+      ? supabase
+          .from("Assignment")
+          .select("id, title, startDate, dueDate, createdAt, subject:Subject(name), teacher:Teacher(id, name, surname)")
+          .eq("classId", classId)
+          .order("dueDate", { ascending: false })
+          .limit(6)
+      : Promise.resolve({ data: [] }),
+    classId
+      ? supabase
+          .from("Student")
+          .select("id, name, surname, img, rollNumber")
+          .eq("classId", classId)
+          .order("rollNumber", { ascending: true })
+      : Promise.resolve({ data: [] }),
+    getAssessments({
+      classId,
       className: student?.class?.name,
-      teacherName: a.teacher ? `${a.teacher.name} ${a.teacher.surname || ""}`.trim() : undefined,
-      assignedDate: a.startDate || a.createdAt,
-      dueDate: a.dueDate,
-      status: new Date(a.dueDate) < new Date() ? "Pending" : "Assigned",
-    }));
-  }
+      studentId: userId,
+      role: "student",
+    }),
+  ]);
 
-  // 3. Fetch classmates (Demo 5 style)
-  let classmates: any[] = [];
-  if (classId) {
-    const { data: studentsData } = await supabase
-      .from("Student")
-      .select("id, name, surname, img, rollNumber")
-      .eq("classId", classId)
-      .order("rollNumber", { ascending: true });
+  const lessonCount = lessonCountRes.count || 0;
 
-    classmates = (studentsData || []).map((s: any) => ({
-      id: s.id,
-      name: s.name,
-      surname: s.surname,
-      img: s.img,
-      rollNumber: s.rollNumber,
-      className: student?.class?.name,
-    }));
-  }
-
-  // 4. Fetch Assessments / Quizzes for student
-  const assessmentData = await getAssessments({
-    classId,
+  const homeworkItems: any[] = ((assignmentsRes as any).data || []).map((a: any) => ({
+    id: a.id,
+    title: a.title,
+    subjectName: a.subject?.name || "General",
     className: student?.class?.name,
-    studentId: userId,
-    role: "student",
-  });
+    teacherName: a.teacher ? `${a.teacher.name} ${a.teacher.surname || ""}`.trim() : undefined,
+    assignedDate: a.startDate || a.createdAt,
+    dueDate: a.dueDate,
+    status: new Date(a.dueDate) < new Date() ? "Pending" : "Assigned",
+  }));
+
+  const classmates: any[] = ((classmatesRes as any).data || []).map((s: any) => ({
+    id: s.id,
+    name: s.name,
+    surname: s.surname,
+    img: s.img,
+    rollNumber: s.rollNumber,
+    className: student?.class?.name,
+  }));
 
   return (
     <StudentDashboardClient

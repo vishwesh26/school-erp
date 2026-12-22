@@ -1,10 +1,10 @@
 import FormContainer from "@/components/FormContainer";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
 const SettingsPage = async () => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser();
 
     if (!user) {
         redirect("/sign-in");

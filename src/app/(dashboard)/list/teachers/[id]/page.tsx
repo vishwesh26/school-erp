@@ -3,7 +3,7 @@ import BigCalendarContainer from "@/components/BigCalendarContainer";
 import BigCalendar from "@/components/BigCalender";
 import FormContainer from "@/components/FormContainer";
 import Performance from "@/components/Performance";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
@@ -15,30 +15,29 @@ const SingleTeacherPage = async ({
   params: { id: string };
 }) => {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const role = user?.user_metadata?.role;
+  const [
+    user,
+    { data: teacher, error },
+    { data: teacherSubjectsRes },
+    { data: teacherClassesRes },
+    { count: subjectsCount },
+    { count: lessonsCount },
+    { count: classesCount },
+  ] = await Promise.all([
+    getAuthUser(),
+    supabase.from("Teacher").select("*").eq("id", id).single(),
+    supabase.from("_SubjectToTeacher").select("A, subject:Subject(id, name)").eq("B", id),
+    supabase.from("Class").select("id, name").eq("supervisorId", id),
+    supabase.from("Subject").select("id", { count: "exact", head: true }),
+    supabase.from("Lesson").select("id", { count: "exact", head: true }).eq("teacherId", id),
+    supabase.from("Class").select("id", { count: "exact", head: true }).eq("supervisorId", id),
+  ]);
 
-  const { data: teacher, error } = await supabase
-    .from("Teacher")
-    .select("*")
-    .eq("id", id)
-    .single();
+  const role = user?.user_metadata?.role;
 
   if (error || !teacher) {
     return notFound();
   }
-
-  // Fetch teacher's assigned subjects
-  const { data: teacherSubjectsRes } = await supabase
-    .from("_SubjectToTeacher")
-    .select("A, subject:Subject(id, name)")
-    .eq("B", id);
-
-  // Fetch teacher's assigned classes (supervised classes)
-  const { data: teacherClassesRes } = await supabase
-    .from("Class")
-    .select("id, name")
-    .eq("supervisorId", id);
 
   const teacherClasses = teacherClassesRes || [];
   const teacherSubjects = (teacherSubjectsRes || []).map((item: any) => item.subject).filter(Boolean);
@@ -52,21 +51,6 @@ const SingleTeacherPage = async ({
   };
 
   const canEdit = role === "admin" || (role === "teacher" && user?.id === id);
-
-  // Fetch counts manually
-  const { count: subjectsCount } = await supabase
-    .from("Subject")
-    .select('*', { count: 'exact', head: true });
-
-  const { count: lessonsCount } = await supabase
-    .from("Lesson")
-    .select("*", { count: "exact", head: true })
-    .eq("teacherId", teacher.id);
-
-  const { count: classesCount } = await supabase
-    .from("Class")
-    .select("*", { count: "exact", head: true })
-    .eq("supervisorId", teacher.id);
 
   return (
     <div className="flex-1 p-4 flex flex-col gap-4 xl:flex-row">

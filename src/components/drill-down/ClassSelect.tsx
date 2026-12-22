@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import Link from "next/link";
 import TableSearch from "@/components/TableSearch";
 import FormContainer from "@/components/FormContainer";
@@ -7,15 +7,16 @@ import { formatClassName } from "@/lib/utils";
 
 const ClassSelect = async ({ gradeId }: { gradeId: string | number }) => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const [user, { data: classes, error }] = await Promise.all([
+        getAuthUser(),
+        supabase
+            .from('Class')
+            .select('id, name, capacity, gradeId, supervisorId, _count:Student(count)')
+            .eq('gradeId', gradeId)
+            .order('name', { ascending: true }),
+    ]);
     const role = user?.user_metadata?.role;
     const canManageClass = role === "admin" || role === "teacher";
-
-    const { data: classes, error } = await supabase
-        .from('Class')
-        .select('*, _count:Student(count)')
-        .eq('gradeId', gradeId)
-        .order('name', { ascending: true });
 
     if (error) {
         return <div className="text-red-500">Error loading classes.</div>;
@@ -60,6 +61,7 @@ const ClassSelect = async ({ gradeId }: { gradeId: string | number }) => {
 
                             <Link
                                 href={`?gradeId=${gradeId}&classId=${cls.id}`}
+                                prefetch={false}
                                 className="w-full flex flex-col items-center justify-center"
                             >
                                 <span className="text-3xl font-black text-gray-800 group-hover:scale-105 transition-transform text-center">{formatClassName(cls.name)}</span>

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import Image from "next/image";
 import BigCalendarContainer from "@/components/BigCalendarContainer";
 import Link from "next/link";
@@ -10,7 +10,7 @@ import { formatDate, formatGrade, formatClassName } from "@/lib/utils";
 
 const ProfilePage = async () => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser();
 
     if (!user) {
         redirect("/sign-in");

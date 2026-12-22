@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getCachedCurrentAcademicYear } from "@/lib/cachedQueries";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -9,18 +10,12 @@ const UserCard = async ({
 }) => {
   const supabase = createClient();
 
-  // Fetch current academic year
-  const { data: currentYear } = await supabase
-    .from('AcademicYear')
-    .select('name')
-    .eq('isCurrent', true)
-    .single();
-
   const tableName = type === "inquiry" ? "AdmissionInquiry" : type.charAt(0).toUpperCase() + type.slice(1);
 
-  const { count } = await supabase
-    .from(tableName)
-    .select('*', { count: 'exact', head: true });
+  const [currentYear, { count }] = await Promise.all([
+    getCachedCurrentAcademicYear(),
+    supabase.from(tableName).select("*", { count: "exact", head: true }),
+  ]);
 
   const cardConfig: Record<
     string,
@@ -81,6 +76,7 @@ const UserCard = async ({
   return (
     <Link
       href={config.link}
+      prefetch={false}
       className={`rounded-2xl sm:rounded-3xl ${config.bg} p-3.5 sm:p-5 flex-1 min-w-[125px] transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] shadow-sm hover:shadow-md cursor-pointer border ${config.border} relative overflow-hidden group block`}
     >
       {/* Decorative ambient glow */}

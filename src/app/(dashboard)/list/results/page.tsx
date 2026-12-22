@@ -2,7 +2,7 @@ import FormContainer from "@/components/FormContainer";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { ITEM_PER_PAGE } from "@/lib/settings";
 import { formatDate } from "@/lib/utils";
 import Image from "next/image";
@@ -13,7 +13,7 @@ const ResultListPage = async ({
   searchParams: { [key: string]: string | undefined };
 }) => {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   const userId = user?.id;
   const role = user?.user_metadata?.role;
   const currentUserId = userId;
@@ -109,10 +109,10 @@ const ResultListPage = async ({
 
   let query = supabase.from('Result')
     .select(`
-        *,
-        student:Student(name, surname),
-        exam:Exam!examId(*, lesson:Lesson!lessonId(*, class:Class(*), teacher:Teacher(*))),
-        assignment:Assignment!assignmentId(*, lesson:Lesson!lessonId(*, class:Class(*), teacher:Teacher(*)))
+        id, score, examId, assignmentId, studentId,
+        student:Student(id, name, surname),
+        exam:Exam!examId(id, title, startTime, lesson:Lesson!lessonId(id, class:Class(id, name), teacher:Teacher(id, name, surname))),
+        assignment:Assignment!assignmentId(id, title, dueDate, lesson:Lesson!lessonId(id, class:Class(id, name), teacher:Teacher(id, name, surname)))
     `, { count: 'exact' });
 
   // Add filters if needed (queryParams)

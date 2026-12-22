@@ -96,6 +96,7 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ role = "student" }) =
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl transition-all duration-200 min-w-[58px] active:scale-95 ${
                 active
                   ? "text-[#4e282c] font-black"

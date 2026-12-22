@@ -1,20 +1,16 @@
-import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/server";
+import { getCachedGrades } from "@/lib/cachedQueries";
 import Link from "next/link";
 import { formatGrade } from "@/lib/utils";
 import TableSearch from "@/components/TableSearch";
 import StudentCredentialsPDFModal from "@/components/StudentCredentialsPDFModal";
 
 const GradeSelect = async () => {
-    const supabase = createClient();
-    const [{ data: { user } }, { data: grades, error }] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase.from('Grade').select('*').order('level', { ascending: true })
+    const [user, grades] = await Promise.all([
+        getAuthUser(),
+        getCachedGrades()
     ]);
     const role = user?.user_metadata?.role;
-
-    if (error) {
-        return <div className="text-red-500">Error loading grades.</div>;
-    }
 
     return (
         <div className="p-6 bg-white/80 backdrop-blur-md rounded-2xl m-4 mt-0 shadow-sm border border-gray-100/80 animate-fade-in">
@@ -33,6 +29,7 @@ const GradeSelect = async () => {
                     <Link
                         key={grade.id}
                         href={`?gradeId=${grade.id}`}
+                        prefetch={false}
                         className="p-6 bg-gradient-to-br from-lamaSkyLight to-white rounded-2xl hover:from-lamaSky hover:to-lamaSky/90 hover:text-white transition-all duration-300 flex flex-col items-center justify-center cursor-pointer shadow-xs hover:shadow-lg border border-gray-100 hover-lift group"
                     >
                         <span className="text-2xl font-black text-gray-800 group-hover:text-white transition-colors">

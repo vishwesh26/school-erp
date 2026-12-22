@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import TableSearch from "@/components/TableSearch";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
@@ -33,7 +33,7 @@ const InquiriesListPage = async ({
         console.error("Error fetching inquiries:", error);
     }
 
-    const role = (await supabase.auth.getUser()).data.user?.user_metadata?.role;
+    const role = (await getAuthUser())?.user_metadata?.role;
 
     const columns = [
         {

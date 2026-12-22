@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -10,15 +10,16 @@ const SingleAssignmentPage = async ({
     params: { id: string };
 }) => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const [user, { data: assignment, error }] = await Promise.all([
+        getAuthUser(),
+        supabase
+            .from("Assignment")
+            .select("*, subject:Subject(id, name), class:Class(id, name), teacher:Teacher(id, name, surname, img)")
+            .eq("id", parseInt(id))
+            .single(),
+    ]);
     const userId = user?.id;
     const role = user?.user_metadata?.role;
-
-    const { data: assignment, error } = await supabase
-        .from("Assignment")
-        .select("*, subject:Subject(*), class:Class(*), teacher:Teacher(*)")
-        .eq("id", parseInt(id))
-        .single();
 
     if (error || !assignment) {
         return notFound();

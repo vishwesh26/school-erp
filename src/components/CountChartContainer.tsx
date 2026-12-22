@@ -4,8 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 
 const CountChartContainer = async () => {
   const supabase = createClient();
-  const { count: boys } = await supabase.from('Student').select('*', { count: 'exact', head: true }).eq('sex', 'MALE');
-  const { count: girls } = await supabase.from('Student').select('*', { count: 'exact', head: true }).eq('sex', 'FEMALE');
+  const [{ count: boys }, { count: girls }] = await Promise.all([
+    supabase.from('Student').select('id', { count: 'exact', head: true }).eq('sex', 'MALE'),
+    supabase.from('Student').select('id', { count: 'exact', head: true }).eq('sex', 'FEMALE'),
+  ]);
 
   return (
     <div className="bg-white rounded-xl w-full h-full p-4">

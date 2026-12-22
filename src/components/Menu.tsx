@@ -113,6 +113,7 @@ const Menu = ({ role, userInfo }: { role: string; userInfo?: UserInfo }) => {
                   <Link
                     href={item.href}
                     key={item.label}
+                    prefetch={false}
                     onClick={() => setIsOpen(false)}
                     className={`relative flex items-center justify-between text-xs sm:text-sm py-2 px-2.5 rounded-xl transition-all duration-200 group font-bold overflow-hidden ${
                       active

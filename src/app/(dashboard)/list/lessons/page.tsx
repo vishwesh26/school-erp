@@ -3,7 +3,7 @@ import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
 import { formatClassName } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { ITEM_PER_PAGE } from "@/lib/settings";
 import Image from "next/image";
 import LessonsClientView from "@/components/lessons/LessonsClientView";
@@ -15,7 +15,7 @@ const LessonListPage = async ({
   searchParams: { [key: string]: string | undefined };
 }) => {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   const role = user?.user_metadata?.role;
 
   const columns = [
@@ -188,7 +188,7 @@ const LessonListPage = async ({
   const { page, ...queryParams } = searchParams;
   const p = page ? parseInt(page) : 1;
 
-  let query = supabase.from('Lesson').select('*, subject:Subject(*), class:Class(*), teacher:Teacher(*)', { count: 'exact' });
+  let query = supabase.from('Lesson').select('id, name, day, startTime, endTime, subjectId, classId, teacherId, subject:Subject(id, name), class:Class(id, name), teacher:Teacher(id, name, surname)', { count: 'exact' });
 
   if (queryParams.teacherId) query = query.eq('teacherId', queryParams.teacherId);
   if (queryParams.classId) query = query.eq('classId', parseInt(queryParams.classId));

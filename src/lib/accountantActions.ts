@@ -16,32 +16,23 @@ export const getAccountantStats = async () => {
     const today = new Date().toISOString().split('T')[0];
     const firstDayOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
 
-    // Total Fees Collected Today
-    const { data: paymentsToday } = await supabase.from('Payment')
-        .select('amount')
-        .gte('paymentDate', today);
+    const [
+        { data: paymentsToday },
+        { data: paymentsMonth },
+        { data: pendingFees },
+        { count: dueCount },
+        { data: expensesMonth },
+    ] = await Promise.all([
+        supabase.from('Payment').select('amount').gte('paymentDate', today),
+        supabase.from('Payment').select('amount').gte('paymentDate', firstDayOfMonth),
+        supabase.from('StudentFee').select('pendingAmount').gt('pendingAmount', 0),
+        supabase.from('StudentFee').select('id', { count: 'exact', head: true }).gt('pendingAmount', 0),
+        supabase.from('Expense').select('amount').gte('date', firstDayOfMonth),
+    ]);
+
     const totalToday = (paymentsToday as { amount: number }[] | null)?.reduce((sum: number, p) => sum + Number(p.amount), 0) || 0;
-
-    // Total Fees Collected This Month
-    const { data: paymentsMonth } = await supabase.from('Payment')
-        .select('amount')
-        .gte('paymentDate', firstDayOfMonth);
     const totalMonth = (paymentsMonth as { amount: number }[] | null)?.reduce((sum: number, p) => sum + Number(p.amount), 0) || 0;
-
-    // Total Pending Fees
-    const { data: pendingFees } = await supabase.from('StudentFee')
-        .select('pendingAmount');
     const totalPending = (pendingFees as { pendingAmount: number }[] | null)?.reduce((sum: number, f) => sum + Number(f.pendingAmount), 0) || 0;
-
-    // Students with Due Fees
-    const { count: dueCount } = await supabase.from('StudentFee')
-        .select('*', { count: 'exact', head: true })
-        .gt('pendingAmount', 0);
-
-    // Total Expenses This Month (Monthly)
-    const { data: expensesMonth } = await supabase.from('Expense')
-        .select('amount')
-        .gte('date', firstDayOfMonth);
     const totalExpenses = (expensesMonth as { amount: number }[] | null)?.reduce((sum: number, e) => sum + Number(e.amount), 0) || 0;
 
     return {

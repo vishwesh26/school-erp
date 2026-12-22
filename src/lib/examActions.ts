@@ -217,7 +217,7 @@ export async function getExams(filters?: {
     const supabase = createClient();
     const { data: dbExams } = await supabase
       .from("Exam")
-      .select("*, lesson:Lesson(*, subject:Subject(*), class:Class(*), teacher:Teacher(*))");
+      .select("id, title, startTime, endTime, lessonId, lesson:Lesson(id, name, subjectId, classId, teacherId, subject:Subject(id, name), class:Class(id, name), teacher:Teacher(id, name, surname))");
 
     if (dbExams && dbExams.length > 0) {
       dbExams.forEach((dbE: any) => {

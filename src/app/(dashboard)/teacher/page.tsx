@@ -3,58 +3,56 @@ import BigCalendarContainer from "@/components/BigCalendarContainer";
 import FormContainer from "@/components/FormContainer";
 import TeacherDashboardClient from "@/components/dashboard/TeacherDashboardClient";
 import { getAssessments } from "@/lib/assessmentActions";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 
 const TeacherPage = async () => {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   const userId = user?.id;
 
-  // 1. Fetch Teacher Profile
-  const { data: teacher } = await supabase
-    .from('Teacher')
-    .select('*')
-    .eq('id', userId)
-    .maybeSingle();
+  // Fetch teacher profile, supervised class, lesson count, homework, and assessments in parallel
+  const [
+    { data: teacher },
+    { data: supervisedClass },
+    lessonCountRes,
+    assignmentsRes,
+    assessmentData,
+  ] = await Promise.all([
+    userId
+      ? supabase.from('Teacher').select('*').eq('id', userId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    userId
+      ? supabase.from('Class').select('id, name, capacity, gradeId, supervisorId').eq('supervisorId', userId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    userId
+      ? supabase.from('Lesson').select('id', { count: 'exact', head: true }).eq('teacherId', userId)
+      : Promise.resolve({ count: 0 }),
+    userId
+      ? supabase
+          .from('Assignment')
+          .select('id, title, startDate, dueDate, createdAt, subject:Subject(name), class:Class(name)')
+          .eq('teacherId', userId)
+          .order('dueDate', { ascending: false })
+          .limit(6)
+      : Promise.resolve({ data: [] }),
+    getAssessments({
+      teacherId: userId,
+      role: "teacher",
+    }),
+  ]);
 
-  // 2. Fetch Supervised Class (if any)
-  const { data: supervisedClass } = await supabase
-    .from('Class')
-    .select('*')
-    .eq('supervisorId', userId)
-    .maybeSingle();
+  const lessonCount = lessonCountRes.count || 0;
 
-  // 3. Lesson Count
-  let lessonCount = 0;
-  if (userId) {
-    const { count } = await supabase
-      .from('Lesson')
-      .select('*', { count: 'exact', head: true })
-      .eq('teacherId', userId);
-    lessonCount = count || 0;
-  }
-
-  // 4. Recently Assigned Homework (Demo 4 style)
-  let homeworkItems: any[] = [];
-  if (userId) {
-    const { data: assignments } = await supabase
-      .from('Assignment')
-      .select('id, title, startDate, dueDate, createdAt, subject:Subject(name), class:Class(name)')
-      .eq('teacherId', userId)
-      .order('dueDate', { ascending: false })
-      .limit(6);
-
-    homeworkItems = (assignments || []).map((a: any) => ({
-      id: a.id,
-      title: a.title,
-      subjectName: a.subject?.name || "General",
-      className: a.class?.name,
-      teacherName: teacher ? `${teacher.name} ${teacher.surname || ""}`.trim() : undefined,
-      assignedDate: a.startDate || a.createdAt,
-      dueDate: a.dueDate,
-      status: new Date(a.dueDate) < new Date() ? "Pending" : "Assigned",
-    }));
-  }
+  const homeworkItems: any[] = ((assignmentsRes as any).data || []).map((a: any) => ({
+    id: a.id,
+    title: a.title,
+    subjectName: a.subject?.name || "General",
+    className: a.class?.name,
+    teacherName: teacher ? `${teacher.name} ${teacher.surname || ""}`.trim() : undefined,
+    assignedDate: a.startDate || a.createdAt,
+    dueDate: a.dueDate,
+    status: new Date(a.dueDate) < new Date() ? "Pending" : "Assigned",
+  }));
 
   // 5. Class Students Roster (Demo 5 style)
   let classStudents: any[] = [];
@@ -74,12 +72,6 @@ const TeacherPage = async () => {
       className: supervisedClass.name,
     }));
   }
-
-  // 6. Fetch Assessments
-  const assessmentData = await getAssessments({
-    teacherId: userId,
-    role: "teacher",
-  });
 
   return (
     <TeacherDashboardClient

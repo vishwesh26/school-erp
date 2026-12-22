@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 
 interface NavbarProps {
   userInfo?: {
@@ -17,10 +17,7 @@ const Navbar = async ({ userInfo }: NavbarProps = {}) => {
   let img: string | null = userInfo?.img || null;
 
   if (!userInfo) {
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const [supabase, user] = await Promise.all([createClient(), getAuthUser()]);
 
     role = user?.user_metadata?.role;
 

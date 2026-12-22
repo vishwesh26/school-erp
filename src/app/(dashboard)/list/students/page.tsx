@@ -3,7 +3,7 @@ import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { ITEM_PER_PAGE } from "@/lib/settings";
 import Image from "next/image";
 import Link from "next/link";
@@ -87,9 +87,89 @@ const StudentListPage = async ({
   const from = (p - 1) * ITEM_PER_PAGE;
   const to = from + ITEM_PER_PAGE - 1;
 
-  const [userRes, { data: rawData, count, error }] = await Promise.all([
-    supabase.auth.getUser(),
-    query.range(from, to)
+  // Run main list query, auth lookup, export query, and class/year label lookup in parallel
+  const fetchExportStudents = async (): Promise<any[]> => {
+    if (isAlumniView) {
+      const { data: exportRaw, error: exportErr } = await supabase
+        .from('StudentHistory')
+        .select('*, Student(id, name, surname, rollNumber, email, phone, bloodType, parent:Parent(name, surname))')
+        .eq('status', 'Passed Out')
+        .eq('academicYearId', academicYearId)
+        .order('Student(name)', { ascending: true });
+      if (exportErr) console.error("Export Query Error:", exportErr);
+      return (exportRaw as any[])?.map(h => ({
+        ...h.Student,
+        parentName: h.Student?.parent ? `${h.Student.parent.name || ''} ${h.Student.parent.surname || ''}`.trim() : 'N/A'
+      })) || [];
+    }
+
+    const BATCH_SIZE = 1000;
+    let exportRaw: any[] = [];
+    let fromExp = 0;
+    let hasMoreExp = true;
+
+    while (hasMoreExp) {
+      let q = supabase
+        .from('Student')
+        .select('id, name, surname, rollNumber, email, phone, bloodType, parent:Parent(name, surname)')
+        .order('name', { ascending: true })
+        .range(fromExp, fromExp + BATCH_SIZE - 1);
+
+      if (classId) {
+        q = q.eq('classId', classId);
+      }
+      if (queryParams.search) {
+        q = q.ilike('name', `%${queryParams.search}%`);
+      }
+
+      const { data: chunk, error: expErr } = await q;
+      if (expErr) {
+        console.error("Export Query Error:", expErr);
+        break;
+      }
+      if (chunk && chunk.length > 0) {
+        exportRaw.push(...chunk);
+        if (chunk.length < BATCH_SIZE) {
+          hasMoreExp = false;
+        } else {
+          fromExp += BATCH_SIZE;
+        }
+      } else {
+        hasMoreExp = false;
+      }
+    }
+
+    return exportRaw.map(s => ({
+      ...s,
+      parentName: s.parent ? `${s.parent.name || ''} ${s.parent.surname || ''}`.trim() : 'N/A'
+    }));
+  };
+
+  const fetchDisplayLabel = async (): Promise<string> => {
+    if (!isAlumniView) {
+      if (classId) {
+        const { data: classData } = await supabase
+          .from('Class')
+          .select('name')
+          .eq('id', classId)
+          .single();
+        return classData?.name || "Class";
+      }
+      return "All Classes";
+    }
+    const { data: yearData } = await supabase
+      .from('AcademicYear')
+      .select('name')
+      .eq('id', academicYearId)
+      .single();
+    return `Alumni ${yearData?.name?.replace('-', '/') || ""}`;
+  };
+
+  const [user, { data: rawData, count, error }, allStudentsInClass, classNameForDisplay] = await Promise.all([
+    getAuthUser(),
+    query.range(from, to),
+    fetchExportStudents(),
+    fetchDisplayLabel(),
   ]);
 
   // Normalize data shape for renderRow
@@ -101,7 +181,7 @@ const StudentListPage = async ({
     }))
     : rawData;
 
-  const role = userRes.data.user?.user_metadata?.role;
+  const role = user?.user_metadata?.role || "";
 
   if (error) {
     console.error(error);
@@ -187,87 +267,6 @@ const StudentListPage = async ({
       </td>
     </tr>
   );
-
-  // Fetch ALL students for the selected class (for Export)
-  let allStudentsInClass: any[] = [];
-  if (isAlumniView) {
-    const exportQuery = supabase
-      .from('StudentHistory')
-      .select('*, Student(id, name, surname, rollNumber, email, phone, bloodType, parent:Parent(name, surname))')
-      .eq('status', 'Passed Out')
-      .eq('academicYearId', academicYearId);
-
-    const { data: exportRaw, error: exportErr } = await exportQuery.order('Student(name)', { ascending: true });
-    if (exportErr) console.error("Export Query Error:", exportErr);
-    allStudentsInClass = (exportRaw as any[])?.map(h => ({
-      ...h.Student,
-      parentName: h.Student?.parent ? `${h.Student.parent.name || ''} ${h.Student.parent.surname || ''}`.trim() : 'N/A'
-    })) || [];
-  } else {
-    // Paginate in chunks of 1000 to bypass PostgREST limit and fetch all students
-    const BATCH_SIZE = 1000;
-    let exportRaw: any[] = [];
-    let fromExp = 0;
-    let hasMoreExp = true;
-
-    while (hasMoreExp) {
-      let q = supabase
-        .from('Student')
-        .select('id, name, surname, rollNumber, email, phone, bloodType, parent:Parent(name, surname)')
-        .order('name', { ascending: true })
-        .range(fromExp, fromExp + BATCH_SIZE - 1);
-
-      if (classId) {
-        q = q.eq('classId', classId);
-      }
-      if (queryParams.search) {
-        q = q.ilike('name', `%${queryParams.search}%`);
-      }
-
-      const { data: chunk, error: expErr } = await q;
-      if (expErr) {
-        console.error("Export Query Error:", expErr);
-        break;
-      }
-      if (chunk && chunk.length > 0) {
-        exportRaw.push(...chunk);
-        if (chunk.length < BATCH_SIZE) {
-          hasMoreExp = false;
-        } else {
-          fromExp += BATCH_SIZE;
-        }
-      } else {
-        hasMoreExp = false;
-      }
-    }
-
-    allStudentsInClass = exportRaw.map(s => ({
-      ...s,
-      parentName: s.parent ? `${s.parent.name || ''} ${s.parent.surname || ''}`.trim() : 'N/A'
-    }));
-  }
-
-  // Fetch Session/Class Name for the heading/export
-  let classNameForDisplay = "Global Search Results";
-  if (!isAlumniView) {
-    if (classId) {
-      const { data: classData } = await supabase
-        .from('Class')
-        .select('name')
-        .eq('id', classId)
-        .single();
-      classNameForDisplay = classData?.name || "Class";
-    } else {
-      classNameForDisplay = "All Classes";
-    }
-  } else {
-    const { data: yearData } = await supabase
-      .from('AcademicYear')
-      .select('name')
-      .eq('id', academicYearId)
-      .single();
-    classNameForDisplay = `Alumni ${yearData?.name?.replace('-', '/') || ""}`;
-  }
 
   return (
     <div className="bg-white p-4 rounded-md flex-1 m-4 mt-0">

@@ -2,7 +2,7 @@ import FormContainer from "@/components/FormContainer";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { ITEM_PER_PAGE } from "@/lib/settings";
 import Image from "next/image";
 import GradeSelect from "@/components/drill-down/GradeSelect";
@@ -27,7 +27,7 @@ const ClassListPage = async ({
   }
 
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   const role = user?.user_metadata?.role;
 
   const columns = [
@@ -89,7 +89,7 @@ const ClassListPage = async ({
 
   const p = page ? parseInt(page) : 1;
 
-  let query = supabase.from('Class').select('*, supervisor:Teacher!supervisorId(*), grade:Grade!gradeId(level)', { count: 'exact' });
+  let query = supabase.from('Class').select('id, name, capacity, gradeId, supervisorId, supervisor:Teacher!supervisorId(id, name, surname), grade:Grade!gradeId(level)', { count: 'exact' });
 
   // STRICT FILTER
   query = query.eq('id', classId);

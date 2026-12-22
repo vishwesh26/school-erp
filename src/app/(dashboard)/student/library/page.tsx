@@ -1,21 +1,22 @@
 import { getStudentLibraryData } from "@/lib/libraryActions";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import LibraryBarcode from "@/components/LibraryBarcode";
 import moment from "moment";
 import Image from "next/image";
 
 const LibraryPage = async () => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser();
     const studentId = user?.id;
-
-    const { data: student } = await supabase.from('Student').select('username').eq('id', studentId).single();
 
     if (!studentId) {
         return <div className="p-4">Please log in to view library.</div>;
     }
 
-    const { issuedBooks, history, totalFine } = await getStudentLibraryData(studentId);
+    const [{ data: student }, { issuedBooks, history, totalFine }] = await Promise.all([
+        supabase.from('Student').select('username').eq('id', studentId).single(),
+        getStudentLibraryData(studentId),
+    ]);
 
     const overdueCount = issuedBooks.filter((issue: any) => issue.status === 'OVERDUE').length;
 

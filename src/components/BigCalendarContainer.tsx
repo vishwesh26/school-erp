@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
+import { getCachedClasses, getCachedSubjects, getCachedTeachers } from "@/lib/cachedQueries";
 import BigCalendar from "./BigCalender";
 
 const BigCalendarContainer = async ({
@@ -17,23 +18,24 @@ const BigCalendarContainer = async ({
   }
 
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const [user, { data: dataRes }, lessonSubjects, lessonClasses, lessonTeachers] = await Promise.all([
+    getAuthUser(),
+    supabase
+      .from('Lesson')
+      .select('id, name, day, startTime, endTime, subjectId, classId, teacherId, subject:Subject(id, name), class:Class(id, name), teacher:Teacher(id, name, surname)')
+      .eq(type, id),
+    getCachedSubjects(),
+    getCachedClasses(),
+    getCachedTeachers(),
+  ]);
+
   const role = user?.user_metadata?.role;
   const currentUserId = user?.id;
 
-  const { data: dataRes } = await supabase
-    .from('Lesson')
-    .select('*, subject:Subject(*), class:Class(*), teacher:Teacher(*)')
-    .eq(type, id);
-
-  const { data: lessonSubjects } = await supabase.from("Subject").select("id, name");
-  const { data: lessonClasses } = await supabase.from("Class").select("id, name");
-  const { data: lessonTeachers } = await supabase.from("Teacher").select("id, name, surname");
-
   const relatedData = {
-    subjects: lessonSubjects || [],
-    classes: lessonClasses || [],
-    teachers: lessonTeachers || [],
+    subjects: lessonSubjects,
+    classes: lessonClasses,
+    teachers: lessonTeachers,
   };
 
   const data = dataRes?.map((lesson: any) => ({

@@ -1,13 +1,11 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getAssessments } from "@/lib/assessmentActions";
 import TeacherAssessmentView from "@/components/assessments/TeacherAssessmentView";
 import StudentAssessmentView from "@/components/assessments/StudentAssessmentView";
 
 const AssessmentsPage = async () => {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
 
   const userId = user?.id;
   const role = user?.user_metadata?.role;

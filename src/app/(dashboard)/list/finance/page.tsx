@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/server";
 import GradeSelect from "@/components/drill-down/GradeSelect";
 import ClassSelect from "@/components/drill-down/ClassSelect";
 import FinanceMarkingView from "@/components/FinanceMarkingView";
@@ -11,8 +11,7 @@ const FinancePage = async ({
 }) => {
     const { gradeId, classId } = searchParams;
 
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser();
     const role = user?.user_metadata?.role;
 
     // Check permissions (redundant with middleware but safe)

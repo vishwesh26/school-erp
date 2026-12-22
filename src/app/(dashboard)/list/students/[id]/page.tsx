@@ -3,7 +3,7 @@ import BigCalendarContainer from "@/components/BigCalendarContainer";
 import FormContainer from "@/components/FormContainer";
 import Performance from "@/components/Performance";
 import StudentAttendanceCard from "@/components/StudentAttendanceCard";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { formatDate, formatGrade, formatClassName } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
@@ -16,14 +16,15 @@ const SingleStudentPage = async ({
   params: { id: string };
 }) => {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const role = user?.user_metadata?.role;
-
-  const { data: student, error } = await supabase
-    .from("Student")
-    .select("*, class:Class(*), grade:Grade!gradeId(level)")
-    .eq("id", id)
-    .single();
+  const [user, { data: student, error }] = await Promise.all([
+    getAuthUser(),
+    supabase
+      .from("Student")
+      .select("*, class:Class(*), grade:Grade!gradeId(level)")
+      .eq("id", id)
+      .single(),
+  ]);
+  const role = user?.user_metadata?.role || "";
 
   if (error || !student) {
     return notFound();

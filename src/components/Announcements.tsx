@@ -1,12 +1,12 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/utils";
 
 const Announcements = async ({ classId }: { classId?: number | string }) => {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   const role = user?.user_metadata?.role;
 
-  let query = supabase.from("Announcement").select("*, class:Class(id)").limit(3).order("date", { ascending: false });
+  let query = supabase.from("Announcement").select("id, title, description, date, classId, class:Class(id)").limit(3).order("date", { ascending: false });
 
   if (role !== "admin") {
     // Show global announcements OR announcements for the specific class

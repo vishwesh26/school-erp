@@ -1,7 +1,7 @@
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { ITEM_PER_PAGE } from "@/lib/settings";
 import { formatDate } from "@/lib/utils";
 import Image from "next/image";
@@ -21,7 +21,7 @@ const AttendanceListPage = async ({
     const { gradeId, classId, page, date, ...queryParams } = searchParams;
 
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser();
     const userId = user?.id;
     const role = user?.user_metadata?.role;
 

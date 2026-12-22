@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getExams } from "@/lib/examActions";
 import ExamHubView from "@/components/exams/ExamHubView";
 
@@ -8,9 +8,7 @@ const ExamListPage = async ({
   searchParams: { [key: string]: string | undefined };
 }) => {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
 
   const userId = user?.id;
   const role = user?.user_metadata?.role;

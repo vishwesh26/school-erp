@@ -3,7 +3,7 @@ import FormModal from "@/components/FormModal";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { ITEM_PER_PAGE } from "@/lib/settings";
 import { formatDate, formatClassName } from "@/lib/utils";
 import Image from "next/image";
@@ -17,7 +17,7 @@ const AssignmentListPage = async ({
   searchParams: { [key: string]: string | undefined };
 }) => {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   const userId = user?.id;
   const role = user?.user_metadata?.role;
 
@@ -100,7 +100,7 @@ const AssignmentListPage = async ({
   const { page, ...queryParams } = searchParams;
   const p = page ? parseInt(page) : 1;
 
-  let query = supabase.from('Assignment').select('id, title, startDate, dueDate, lessonId, classId, subjectId, teacherId, description, subject:Subject(*), class:Class(*), teacher:Teacher(*)', { count: 'exact' });
+  let query = supabase.from('Assignment').select('id, title, startDate, dueDate, lessonId, classId, subjectId, teacherId, description, subject:Subject(id, name), class:Class(id, name), teacher:Teacher(id, name, surname)', { count: 'exact' });
 
   // STRICT FILTERING:
   // 1. Students must only see assignments for their own assigned class.

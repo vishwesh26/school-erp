@@ -1,15 +1,13 @@
 import Announcements from "@/components/Announcements";
 import BigCalendarContainer from "@/components/BigCalendarContainer";
 import StudentAttendanceCard from "@/components/StudentAttendanceCard";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import ParentDashboardClient from "@/components/dashboard/ParentDashboardClient";
 import { Suspense } from "react";
 
 const ParentPage = async () => {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   const currentUserId = user?.id;
 
   let students: any[] = [];
