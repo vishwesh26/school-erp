@@ -4,6 +4,7 @@ import FormContainer from "@/components/FormContainer";
 import Performance from "@/components/Performance";
 import StudentAttendanceCard from "@/components/StudentAttendanceCard";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
+import { getCachedLessonCountForClass } from "@/lib/cachedQueries";
 import { formatDate, formatGrade, formatClassName } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
@@ -20,7 +21,7 @@ const SingleStudentPage = async ({
     getAuthUser(),
     supabase
       .from("Student")
-      .select("*, class:Class(*), grade:Grade!gradeId(level)")
+      .select("*, class:Class(id, name), grade:Grade!gradeId(level)")
       .eq("id", id)
       .single(),
   ]);
@@ -30,14 +31,27 @@ const SingleStudentPage = async ({
     return notFound();
   }
 
-  // Fetch lesson count for the class
-  const { count: lessonCount, error: lessonError } = await supabase
-    .from("Lesson")
-    .select("*", { count: "exact", head: true })
-    .eq("classId", student.classId);
+  // Cached lesson count per class (avoids redundant DB query when browsing classmates)
+  const lessonCount = student.classId
+    ? await getCachedLessonCountForClass(student.classId)
+    : 0;
 
   return (
-    <div className="flex-1 p-4 flex flex-col gap-4 xl:flex-row">
+    <div className="flex-1 p-4 flex flex-col gap-4">
+      <div>
+        <Link
+          href={
+            student.gradeId && student.classId
+              ? `/list/students?gradeId=${student.gradeId}&classId=${student.classId}`
+              : "/list/students"
+          }
+          prefetch={false}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4e282c] bg-white border border-slate-200 hover:bg-[#f4eaea] px-3.5 py-2 rounded-xl shadow-2xs transition-colors"
+        >
+          ← Back to {student.class?.name ? formatClassName(student.class.name) : "Students"}
+        </Link>
+      </div>
+      <div className="flex flex-col gap-4 xl:flex-row">
       {/* LEFT */}
       <div className="w-full xl:w-2/3">
         {/* TOP */}
@@ -216,6 +230,7 @@ const SingleStudentPage = async ({
         <Suspense fallback={<div className="h-48 bg-slate-50 rounded-xl animate-pulse" />}>
           <Announcements classId={student.classId} />
         </Suspense>
+      </div>
       </div>
     </div>
   );

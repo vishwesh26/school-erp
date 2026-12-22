@@ -2,11 +2,11 @@ import FormContainer from "@/components/FormContainer";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
+import StudentRowActions from "@/components/students/StudentRowActions";
 
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getCachedAcademicYears, getCachedClassName } from "@/lib/cachedQueries";
 import { ITEM_PER_PAGE } from "@/lib/settings";
-import Image from "next/image";
 import Link from "next/link";
 import GradeSelect from "@/components/drill-down/GradeSelect";
 import ClassSelect from "@/components/drill-down/ClassSelect";
@@ -14,8 +14,16 @@ import StudentListDownloadButton from "@/components/StudentListDownloadButton";
 import StudentCredentialsPDFModal from "@/components/StudentCredentialsPDFModal";
 import { formatGrade, formatClassName } from "@/lib/utils";
 
+const getInitials = (name?: string, surname?: string) => {
+  const first = (name || "").trim().charAt(0);
+  const last = (surname || "").trim().charAt(0);
+  return (first + last).toUpperCase() || "S";
+};
+
+// Ultra-lean select for fast list loads: NO base64 img, NO 30+ LC fields.
+// Full student details are loaded lazily on click inside StudentRowActions or /list/students/[id].
 const STUDENT_LIST_SELECT =
-  "id, username, name, surname, rollNumber, email, phone, address, img, bloodType, sex, birthday, gradeId, classId, parentId, motherName, aadharNo, placeOfBirth, taluka, district, nationality, religion, caste, isST, classAdmitted, lastDateAttendance, examTaken, examResult, isFailed, qualifiedPromotion, duesPaidUpTo, feeConcession, workingDays, presentDays, isNcc, extraCurricular, conduct, dateApplication, dateIssue, reasonLeaving, remarks, stateStudentId, pen, apaarId, Class(id, name), grade:Grade!gradeId(level)";
+  "id, username, name, surname, rollNumber, phone, address, gradeId, classId, Class(id, name), grade:Grade!gradeId(level)";
 
 const StudentListPage = async ({
   searchParams,
@@ -71,7 +79,6 @@ const StudentListPage = async ({
   const from = (p - 1) * ITEM_PER_PAGE;
   const to = from + ITEM_PER_PAGE - 1;
 
-  // Build paginated list query ONLY (PDF export is lazy-loaded on click)
   let query: any;
   if (isAlumniView) {
     query = supabase
@@ -115,7 +122,6 @@ const StudentListPage = async ({
       getDisplayLabel(),
     ]);
 
-  // Normalize data shape for renderRow
   const data = isAlumniView
     ? (rawData as any[])?.map((history) => ({
         ...history.Student,
@@ -155,14 +161,10 @@ const StudentListPage = async ({
       accessor: "address",
       className: "hidden lg:table-cell",
     },
-    ...(["admin", "teacher"].includes(role)
-      ? [
-          {
-            header: "Actions",
-            accessor: "action",
-          },
-        ]
-      : []),
+    {
+      header: "Actions",
+      accessor: "action",
+    },
   ];
 
   const renderRow = (item: any) => (
@@ -170,26 +172,27 @@ const StudentListPage = async ({
       key={item.id}
       className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
     >
-      <td className="flex items-center gap-4 p-4">
-        <Image
-          src={item.img || "/noAvatar.png"}
-          alt={item.name || "Student"}
-          width={40}
-          height={40}
-          loading="lazy"
-          className="md:hidden xl:block w-10 h-10 rounded-full object-cover shrink-0"
-        />
+      <td className="flex items-center gap-3 p-3.5">
+        <div className="md:hidden xl:flex w-10 h-10 rounded-full bg-gradient-to-tr from-[#4e282c] via-[#7c2f34] to-[#f16122] text-white text-xs font-black items-center justify-center shrink-0 shadow-2xs">
+          {getInitials(item.name, item.surname)}
+        </div>
         <div className="flex flex-col min-w-0">
-          <h3 className="font-semibold truncate">
+          <Link
+            href={`/list/students/${item.id}`}
+            prefetch={false}
+            className="font-semibold text-slate-900 hover:text-[#f16122] transition-colors truncate"
+          >
             {item.name} {item.surname || ""}
-          </h3>
+          </Link>
           <p className="text-xs text-gray-500">
             {formatClassName(item.Class?.name)}
             {item.rollNumber ? ` • Roll ${item.rollNumber}` : ""}
           </p>
         </div>
       </td>
-      <td className="hidden md:table-cell px-4">{item.username}</td>
+      <td className="hidden md:table-cell px-4 font-mono text-xs text-slate-700">
+        {item.username}
+      </td>
       <td className="hidden md:table-cell px-4">
         {item.grade?.level !== undefined
           ? formatGrade(item.grade.level)
@@ -200,47 +203,12 @@ const StudentListPage = async ({
         {item.address || "—"}
       </td>
       <td className="px-4">
-        <div className="flex items-center gap-2">
-          <Link href={`/list/students/${item.id}`} prefetch={false}>
-            <button
-              className="w-8 h-8 flex items-center justify-center rounded-full bg-sky-50 text-sky-600 hover:bg-sky-600 hover:text-white border border-sky-200/70 transition-all duration-200 shadow-2xs hover:scale-105 active:scale-95"
-              title="View Profile"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={2}
-                stroke="currentColor"
-                className="w-4 h-4"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"
-                />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-              </svg>
-            </button>
-          </Link>
-          {["admin", "teacher"].includes(role) && (
-            <>
-              <FormContainer table="student" type="update" data={item} />
-              <FormContainer
-                table="student"
-                type="transfer"
-                data={{ id: item.id, gradeId: item.gradeId, classId: item.classId }}
-              />
-            </>
-          )}
-          {role === "admin" && (
-            <FormContainer table="student" type="delete" id={item.id} />
-          )}
-        </div>
+        <StudentRowActions
+          studentId={item.id}
+          gradeId={item.gradeId}
+          classId={item.classId}
+          role={role}
+        />
       </td>
     </tr>
   );

@@ -184,6 +184,23 @@ export const getCachedAcademicYears = cache(async (): Promise<any[]> => {
   );
 });
 
+export const getCachedLessonCountForClass = cache(
+  async (classId: string | number): Promise<number> => {
+    return withTtlCache(
+      `lessons:count:class:${classId}`,
+      async () => {
+        const supabase = createClient();
+        const { count } = await supabase
+          .from("Lesson")
+          .select("id", { count: "exact", head: true })
+          .eq("classId", classId);
+        return count || 0;
+      },
+      120_000
+    );
+  }
+);
+
 export const getCachedTeachers = cache(async (): Promise<any[]> => {
   return withTtlCache("teachers:basic", async () => {
     const supabase = createClient();

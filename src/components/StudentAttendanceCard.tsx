@@ -8,26 +8,40 @@ const StudentAttendanceCard = async ({
   showLabel?: boolean;
 }) => {
   const supabase = createClient();
-  const { data: attendance, error } = await supabase
-    .from("Attendance")
-    .select("present")
-    .eq("studentId", id)
-    .gte("date", new Date(new Date().getFullYear(), 0, 1).toISOString());
+  const yearStart = new Date(new Date().getFullYear(), 0, 1).toISOString();
 
-  if (error) {
-    console.error(error);
-  }
+  const [{ count: totalDays, error: totalErr }, { count: presentDays, error: presentErr }] =
+    await Promise.all([
+      supabase
+        .from("Attendance")
+        .select("id", { count: "exact", head: true })
+        .eq("studentId", id)
+        .gte("date", yearStart),
+      supabase
+        .from("Attendance")
+        .select("id", { count: "exact", head: true })
+        .eq("studentId", id)
+        .eq("present", true)
+        .gte("date", yearStart),
+    ]);
 
-  const totalDays = attendance?.length || 0;
-  const presentDays = attendance?.filter((day) => day.present).length || 0;
-  const percentage = totalDays === 0 ? 0 : (presentDays / totalDays) * 100;
+  if (totalErr) console.error(totalErr);
+  if (presentErr) console.error(presentErr);
+
+  const total = totalDays || 0;
+  const present = presentDays || 0;
+  const percentage = total === 0 ? 0 : (present / total) * 100;
 
   return (
     <div>
       <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
         {percentage ? percentage.toFixed(1) : "0"}%
       </h3>
-      {showLabel && <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block mt-0.5">Avg Attendance</span>}
+      {showLabel && (
+        <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block mt-0.5">
+          Avg Attendance
+        </span>
+      )}
     </div>
   );
 };
